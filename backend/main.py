@@ -30,6 +30,7 @@ print("=" * 50)
 # Initialize managers
 traffic_manager = TrafficManager()
 ws_manager = WebSocketManager()
+is_paused = False  # Global pause state
 
 # Background task for simulation updates
 async def simulation_loop():
@@ -44,6 +45,10 @@ async def simulation_loop():
             
             # Only send updates if there are active connections
             if not ws_manager.active_connections:
+                continue
+            
+            # Check if paused
+            if is_paused:
                 continue
             
             # Update vehicle positions
@@ -85,30 +90,33 @@ async def simulation_loop():
                 if time_diff >= 2.0:
                     
                     # Check if vehicle is under attack
-                    is_malicious = vehicle.is_malicious or any(
-                        attack_type in traffic_manager.active_attacks
-                        for attack_type in ['spoofing', 'replay', 'mitm', 'dos']
-                    )
+                    is_malicious = vehicle.is_malicious
+                    
+                    # If attacks are active, some messages from malicious vehicles trigger alerts
+                    if traffic_manager.active_attacks and is_malicious:
+                        # Generate alert with probability when attacks are active
+                        if random.random() < 0.7:  # 70% chance to generate alert
+                            alert = {
+                                "message_id": message['message_id'],
+                                "detection_method": "Rule-based Detection",
+                                "severity": "high",
+                                "is_anomaly": True,
+                                "confidence": 0.95,
+                                "timestamp": current_time.isoformat(),
+                                "vehicle_id": vehicle.id,
+                                "attack_type": list(traffic_manager.active_attacks.keys())[0] if traffic_manager.active_attacks else "Unknown"
+                            }
+                            traffic_manager.statistics["total_alerts"] += 1
+                            await ws_manager.broadcast_alert(alert)
                     
                     message = traffic_manager.message_generator.generate_bsm(vehicle)
                     message['malicious'] = is_malicious
                     message['timestamp'] = current_time.isoformat()
+                    if traffic_manager.active_attacks and is_malicious:
+                        message['attack_type'] = list(traffic_manager.active_attacks.keys())[0]
                     
                     traffic_manager.message_history.append(message)
                     traffic_manager.statistics["total_messages"] += 1
-                    
-                    # Detect threats
-                    if is_malicious:
-                        alert = {
-                            "message_id": message['message_id'],
-                            "detection_method": "Rule-based",
-                            "severity": "high",
-                            "is_anomaly": True,
-                            "confidence": 0.95,
-                            "timestamp": current_time.isoformat()
-                        }
-                        traffic_manager.statistics["total_alerts"] += 1
-                        await ws_manager.broadcast_alert(alert)
                     
                     await ws_manager.broadcast_message(message)
                     last_message_time[vehicle_id] = current_time
@@ -223,8 +231,80 @@ async def websocket_endpoint(websocket: WebSocket):
         )
         
         while True:
-            data = await websocket.receive_text()
-            await ws_manager.handle_message(websocket, data)
+            try:
+                data = await websocket.receive_text()
+                message = json.loads(data)
+                msg_type = message.get("type")
+                
+                print(f"📥 Received message: {msg_type}")
+                
+                # Declare global at the start
+                global is_paused
+                
+                if msg_type == "start_attack":
+                    attack_type = message.get("attack_type")
+                    if attack_type:
+                        print(f"🎯 Starting attack: {attack_type}")
+                        result = traffic_manager.trigger_attack(attack_type)
+                        # Mark random vehicle as malicious when attack starts
+                        if result.get("status") == "started":
+                            vehicles = traffic_manager.get_all_vehicles()
+                            if vehicles:
+                                vehicle = random.choice(vehicles)
+                                vehicle.is_malicious = True
+                                print(f"⚠️ Vehicle {vehicle.id} marked as malicious")
+                        # Broadcast attack status
+                        await ws_manager.broadcast({
+                            "type": "attack_status",
+                            "data": {
+                                "attack_type": attack_type,
+                                "status": result.get("status"),
+                                "active_attacks": list(traffic_manager.active_attacks.keys())
+                            }
+                        })
+                
+                elif msg_type == "stop_attack":
+                    attack_type = message.get("attack_type")
+                    if attack_type:
+                        print(f"🛑 Stopping attack: {attack_type}")
+                        result = traffic_manager.trigger_attack(attack_type)
+                        # Clear malicious flags when attack stops
+                        if result.get("status") == "stopped":
+                            for vehicle in traffic_manager.get_all_vehicles():
+                                vehicle.is_malicious = False
+                        # Broadcast attack status
+                        await ws_manager.broadcast({
+                            "type": "attack_status",
+                            "data": {
+                                "attack_type": attack_type,
+                                "status": result.get("status"),
+                                "active_attacks": list(traffic_manager.active_attacks.keys())
+                            }
+                        })
+                
+                elif msg_type == "pause_simulation":
+                    is_paused = True
+                    print("⏸️ Simulation paused")
+                    await ws_manager.broadcast({
+                        "type": "simulation_status",
+                        "data": {"paused": True}
+                    })
+                
+                elif msg_type == "resume_simulation":
+                    is_paused = False
+                    print("▶️ Simulation resumed")
+                    await ws_manager.broadcast({
+                        "type": "simulation_status",
+                        "data": {"paused": False}
+                    })
+                    
+            except json.JSONDecodeError as e:
+                logger.error(f"Invalid JSON received: {e}")
+            except Exception as e:
+                logger.error(f"Error handling WebSocket message: {e}")
+                print(f"❌ Error: {e}")
+                import traceback
+                traceback.print_exc()
     except WebSocketDisconnect:
         # Normal disconnection - no need to log
         pass
