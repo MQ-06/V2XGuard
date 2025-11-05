@@ -1,7 +1,7 @@
 import { useRef, useCallback } from 'react';
 
 export const useCanvas = (canvasRef) => {
-  const drawScene = useCallback((vehicles, infrastructure) => {
+  const drawScene = useCallback((vehicles, infrastructure, hoveredVehicle = null) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -100,9 +100,14 @@ export const useCanvas = (canvasRef) => {
           vehicleHeight
         );
 
-        // Draw vehicle border
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2;
+        // Draw vehicle border - highlight if hovered
+        if (hoveredVehicle && hoveredVehicle.id === vehicle.id) {
+          ctx.strokeStyle = '#ffff00';
+          ctx.lineWidth = 4;
+        } else {
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+        }
         ctx.strokeRect(
           vehicle.x - vehicleWidth / 2,
           vehicle.y - vehicleHeight / 2,

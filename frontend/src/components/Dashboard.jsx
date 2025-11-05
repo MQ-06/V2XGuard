@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useSimulation } from '../context/SimulationContext';
 import SimulationCanvas from './SimulationCanvas';
 import MessageFeed from './MessageFeed';
@@ -8,8 +8,18 @@ import StatisticsPanel from './StatisticsPanel';
 import './Dashboard.css';
 
 const Dashboard = () => {
-  const [isPaused, setIsPaused] = useState(false);
-  const { connected, vehicles } = useSimulation();
+  const { connected, vehicles, sendMessage, isPaused, setIsPaused } = useSimulation();
+
+  const handlePauseResume = () => {
+    const newState = !isPaused;
+    setIsPaused(newState);
+    if (connected && sendMessage) {
+      sendMessage({
+        type: newState ? 'pause_simulation' : 'resume_simulation'
+      });
+      console.log(newState ? '⏸️ Pausing simulation' : '▶️ Resuming simulation');
+    }
+  };
 
   return (
     <div className="dashboard">
@@ -21,7 +31,7 @@ const Dashboard = () => {
             <p className="subtitle">Real-time Vehicle-to-Everything Communication Monitor</p>
           </div>
         </div>
-        <button className="pause-btn" onClick={() => setIsPaused(!isPaused)}>
+        <button className="pause-btn" onClick={handlePauseResume}>
           {isPaused ? 'Resume' : 'Pause'}
         </button>
       </header>

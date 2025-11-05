@@ -17,6 +17,7 @@ export const SimulationProvider = ({ children }) => {
   const [alerts, setAlerts] = useState([]);
   const [infrastructure, setInfrastructure] = useState({ traffic_lights: [], rsus: [] });
   const [activeAttacks, setActiveAttacks] = useState([]);
+  const [isPaused, setIsPaused] = useState(false);
   const [statistics, setStatistics] = useState({
     totalVehicles: 0,
     totalMessages: 0,
@@ -44,26 +45,42 @@ export const SimulationProvider = ({ children }) => {
         }));
       } else if (data.type === 'infrastructure_update') {
         setInfrastructure(data.data);
+      } else if (data.type === 'attack_status') {
+        const attackStatus = data.data;
+        if (attackStatus.status === 'started') {
+          setActiveAttacks(prev => {
+            if (!prev.includes(attackStatus.attack_type)) {
+              return [...prev, attackStatus.attack_type];
+            }
+            return prev;
+          });
+        } else if (attackStatus.status === 'stopped') {
+          setActiveAttacks(prev => prev.filter(a => a !== attackStatus.attack_type));
+        }
+        console.log('🎯 Attack status:', attackStatus);
+      } else if (data.type === 'simulation_status') {
+        setIsPaused(data.data.paused || false);
+        console.log('⏸️ Simulation paused:', data.data.paused);
       }
     }
   });
 
   const startAttack = (attackType) => {
-    sendMessage({ type: 'start_attack', attack_type: attackType });
-    setActiveAttacks(prev => [...prev, attackType]);
-    setStatistics(prev => ({
-      ...prev,
-      activeAttacks: prev.activeAttacks + 1
-    }));
+    console.log('🚀 Starting attack:', attackType);
+    if (connected) {
+      sendMessage({ type: 'start_attack', attack_type: attackType });
+    } else {
+      console.warn('⚠️ Not connected, cannot start attack');
+    }
   };
 
   const stopAttack = (attackType) => {
-    sendMessage({ type: 'stop_attack', attack_type: attackType });
-    setActiveAttacks(prev => prev.filter(a => a !== attackType));
-    setStatistics(prev => ({
-      ...prev,
-      activeAttacks: Math.max(0, prev.activeAttacks - 1)
-    }));
+    console.log('🛑 Stopping attack:', attackType);
+    if (connected) {
+      sendMessage({ type: 'stop_attack', attack_type: attackType });
+    } else {
+      console.warn('⚠️ Not connected, cannot stop attack');
+    }
   };
 
   useEffect(() => {
@@ -83,7 +100,10 @@ export const SimulationProvider = ({ children }) => {
       statistics,
       startAttack,
       stopAttack,
-      connected
+      connected,
+      isPaused,
+      setIsPaused,
+      sendMessage
     }}>
       {children}
     </SimulationContext.Provider>
