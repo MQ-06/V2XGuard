@@ -152,6 +152,13 @@ export const useCanvas = (canvasRef) => {
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 2;
         ctx.stroke();
+        
+        // Draw traffic light label
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText('TL', tl.x, tl.y + 15);
       });
     }
 
@@ -164,6 +171,13 @@ export const useCanvas = (canvasRef) => {
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 2;
         ctx.stroke();
+        
+        // Draw RSU label
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText('RSU', rsu.x, rsu.y + 18);
       });
     }
   }, []);

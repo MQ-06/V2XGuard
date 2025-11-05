@@ -66,6 +66,18 @@ const Dashboard = () => {
                 <div className="legend-color suspicious"></div>
                 <span>Suspicious</span>
               </div>
+              <div className="legend-item">
+                <div className="legend-circle rsu-circle"></div>
+                <span>RSU</span>
+              </div>
+              <div className="legend-item">
+                <div className="legend-circle traffic-light-circle"></div>
+                <span>Traffic Light</span>
+              </div>
+              <div className="legend-item">
+                <div className="legend-circle comm-range-circle"></div>
+                <span>Comm Range</span>
+              </div>
             </div>
           </div>
           <StatisticsPanel />

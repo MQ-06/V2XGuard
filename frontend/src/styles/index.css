@@ -513,6 +513,42 @@ code {
   font-weight: 600;
 }
 
+.legend-circle {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid white;
+}
+
+.legend-circle.rsu-circle {
+  background-color: #4169E1;
+}
+
+.legend-circle.traffic-light-circle {
+  background-color: #00ff00;
+  width: 14px;
+  height: 14px;
+}
+
+.legend-circle.comm-range-circle {
+  width: 20px;
+  height: 20px;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+}
+
+.legend-circle.comm-range-circle::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border: 1px solid #2ecc71;
+  border-radius: 50%;
+  opacity: 0.3;
+}
+
 .status-malicious {
   color: #e74c3c;
   font-weight: 600;
